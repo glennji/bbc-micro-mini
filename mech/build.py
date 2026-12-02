@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
 """Build every E1 output from skeleton.scad (no Python packages needed).
 
-    python3 build.py            # needs openscad on PATH; rsvg-convert for the PNG
+    python3 build.py            # needs openscad on PATH; rsvg-convert for section.png, magick to crop renders
 
 Outputs (in out/):
   carrier-outline.dxf     Edge.Cuts for the carrier PCB (outline + M2 holes), case frame, mm
   carrier-reference.dxf   socket housing/courtyard, pad-1 marker, keep-in zones (import to User.Drawings)
   keyboard-outline.dxf    Edge.Cuts for the keyboard PCB, slope frame (X = case X, Y = up the slope), mm
   keyboard-reference.dxf  key field, plate opening, first-key origin
-  section.svg / .png      side section at the card centre-line with clearances
-  assembly.png, cutaway.png   coloured OpenSCAD renders
   lower.stl upper.stl back.stl plate.stl   skeleton parts (for bounding-box checks and a depth test print)
   checks.md               clearance + bounding-box table (exit code 1 if anything fails)
+
+Previews (in previews/, committed so the READMEs can embed them):
+  section.svg / .png      side section at the card centre-line with clearances
+  assembly-front.png, assembly-rear.png, exploded.png, cutaway.png   coloured OpenSCAD renders
 """
 import json, math, os, re, shutil, struct, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "out")
+PREVIEWS = os.path.join(HERE, "previews")
 SCAD = os.path.join(HERE, "skeleton.scad")
 BED = 220.0
 
@@ -254,10 +257,10 @@ def section_svg(v, checks):
             '<path d="M0,5 L5,0 L10,5 L5,10 z" fill="#d40"/></marker></defs>'
             f'<rect width="100%" height="100%" fill="white"/>')
     svg = head + "".join(e) + "</svg>"
-    p = os.path.join(OUT, "section.svg")
+    p = os.path.join(PREVIEWS, "section.svg")
     open(p, "w").write(svg)
     if shutil.which("rsvg-convert"):
-        subprocess.run(["rsvg-convert", "-o", os.path.join(OUT, "section.png"), p], check=True)
+        subprocess.run(["rsvg-convert", "-o", os.path.join(PREVIEWS, "section.png"), p], check=True)
     else:
         print("rsvg-convert not found: section.png skipped (open section.svg instead)")
 
@@ -278,15 +281,39 @@ def stl_bbox(path):
     return [h - l for h, l in zip(hi, lo)]
 
 
+# ---------------------------------------------------------------- rendered previews
+# (file, mode, camera eye x,y,z + centre x,y,z)
+VIEWS = [
+    ("assembly-front.png", "assembly", "-90,-140,150,58,49,6"),
+    ("assembly-rear.png",  "assembly", "230,250,140,58,49,6"),
+    ("exploded.png",       "exploded", "-170,-140,170,58,49,36"),
+    ("cutaway.png",        "section",  "260,-60,90,30,49,8"),
+]
+
+
+def render_previews():
+    # --render does the full geometry evaluation; the default OpenCSG preview
+    # gets the part colours wrong (the upper shell comes out brown).
+    cam = ["--imgsize=2000,1250", "--viewall", "--autocenter", "--colorscheme=Tomorrow", "--render=true"]
+    magick = shutil.which("magick")
+    for name, mode, eye in VIEWS:
+        png = os.path.join(PREVIEWS, name)
+        openscad(mode, png, f"--camera={eye}", *cam)
+        if magick:   # crop the empty background --viewall leaves around the model
+            # no date chunks, so an unchanged model rebuilds byte-identical PNGs (no git churn)
+            subprocess.run([magick, png, "-trim", "+repage", "-bordercolor", "#f8f8f8", "-border", "30",
+                            "-define", "png:exclude-chunks=date,time", png], check=True)
+    if not magick:
+        print("magick not found: previews left uncropped")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
+    os.makedirs(PREVIEWS, exist_ok=True)
     v, checks, _ = report()
     write_dxfs(v)
     section_svg(v, checks)
-
-    cam = ["--imgsize=1600,1000", "--viewall", "--autocenter", "--colorscheme=Tomorrow"]
-    openscad("assembly", os.path.join(OUT, "assembly.png"), "--camera=-90,-140,150,58,49,6", *cam)
-    openscad("section", os.path.join(OUT, "cutaway.png"), "--camera=260,-60,90,30,49,8", *cam)
+    render_previews()
 
     rows = []
     for part in ("lower", "upper", "back", "plate"):

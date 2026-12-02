@@ -6,6 +6,7 @@
 // Usage (or just run build.py):
 //   openscad skeleton.scad                       -> coloured assembly preview
 //   openscad -D 'mode="section"' skeleton.scad   -> assembly cut at the card centre
+//   openscad -D 'mode="exploded"' skeleton.scad  -> layers pulled apart
 //   openscad -D 'mode="lower"' -o lower.stl skeleton.scad   (also upper/back/plate)
 //   openscad -D 'mode="report"' -o r.echo skeleton.scad     (numbers for build.py)
 
@@ -185,17 +186,20 @@ module kb_stack() {
   sbox(kpcb_x0 + 8, kpcb_x1 - 8, kpcb_s0 + 2, kpcb_s1 - 2, d_ptop + kpcb_t, d_stack);          // underside parts allowance
 }
 
-module assembly() {
+// e > 0 pulls the layers apart (exploded view); e = 0 is the assembled case.
+module assembly(e = 0) {
   color("tan")          lower_shell();
-  color("wheat")        upper_shell();
-  color("saddlebrown")  back_panel();
-  color("dimgray")      kb_plate();
-  color("green")        carrier_pcb();
-  color("black")        socket();
-  color("darkgreen")    card();
-  color("lime", 0.25)   card_env();
-  color("silver")       usb_plug();
-  color("royalblue")    kb_stack();
+  translate([0, 0, 3 * e]) color("wheat")        upper_shell();
+  translate([0, e, e])     color("saddlebrown")  back_panel();
+  translate([0, 0, 4 * e]) color("dimgray")      kb_plate();
+  translate([0, 0, e]) {
+    color("green")        carrier_pcb();
+    color("black")        socket();
+    color("darkgreen")    card();
+    color("lime", 0.25)   card_env();
+    color("silver")       usb_plug();
+  }
+  translate([0, 0, 2 * e]) color("royalblue")    kb_stack();
 }
 
 // ================= Report for build.py =================
@@ -234,7 +238,9 @@ assert(D - kpcb_rear_y >= 51.4, "R4: keyboard PCB rear edge must be >= 51.4 mm f
 
 if (mode == "report") report();
 else if (mode == "assembly") assembly();
-else if (mode == "section") intersection() { assembly(); translate([-1, -1, -1]) cube([card_cx + 1, D + 30, H + 10]); }
+else if (mode == "exploded") assembly(e = 18);
+// the cutting block's colour becomes the colour of the cut faces in a full render
+else if (mode == "section") intersection() { assembly(); color("lightcoral") translate([-1, -1, -1]) cube([card_cx + 1, D + 30, H + 10]); }
 else if (mode == "lower") lower_shell();
 else if (mode == "upper") upper_shell();
 else if (mode == "back") back_panel();
