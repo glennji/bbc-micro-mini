@@ -3,18 +3,37 @@
 The master layout the PCBs and the case parts are derived from. Change a number in
 `params.scad`, run `python3 build.py`, and every output and clearance check regenerates.
 
+## Previews
+
+Rendered from `skeleton.scad` by `build.py` into `previews/`. The parts are blocky on purpose:
+this is the skeleton, and E2–E6 add the detail.
+
+| Assembled, front | Assembled, rear |
+|---|---|
+| ![Assembled case from the front left: wheat upper shell over a tan lower shell, grey keyboard plate on the 11.3° slope, monitor cable slot behind it](previews/assembly-front.png) | ![Assembled case from the rear right: brown back panel with the card aperture, micro:bit card visible inside, USB plug sticking out](previews/assembly-rear.png) |
+| **Exploded** (bottom to top: lower shell, carrier + socket + card, keyboard, upper shell, plate; back panel pulled to the rear) | **Cutaway** at the card centre-line (dark faces are the cut) |
+| ![Exploded view of the case layers](previews/exploded.png) | ![Cutaway through the case at the card centre-line showing the keyboard stack, carrier, socket and card](previews/cutaway.png) |
+
+**Side section** with every clearance dimensioned (also as [SVG](previews/section.svg)):
+
+![Side section at the card centre-line with clearance dimensions and the pass/fail check table](previews/section.png)
+
+## Files
+
 | File | What it is |
 |---|---|
 | `params.scad` | All dimensions, each tagged [R4]/[R5]/[R7]/[source]/[estimate]/[choice] |
 | `skeleton.scad` | Datums, part split, internal volumes, bosses, clearance checks |
-| `build.py` | Runs OpenSCAD and writes `out/` (DXFs, section PNG, renders, STLs, `checks.md`). Exits 1 if any check fails |
+| `build.py` | Runs OpenSCAD and writes `out/` (DXFs, STLs, `checks.md`) and `previews/` (renders, section). Exits 1 if any check fails |
 | `out/carrier-outline.dxf` | Carrier Edge.Cuts: outline + 4 × M2 holes (case frame) |
 | `out/carrier-reference.dxf` | Socket housing/courtyard, pad-1 marker, zone B, card overhang, monitor exit, case inner wall, bosses |
 | `out/keyboard-outline.dxf` | Keyboard Edge.Cuts: outline + 4 × M2 holes (slope frame) |
 | `out/keyboard-reference.dxf` | Key field, plate opening, ESCAPE-left/row-0 marker |
-| `out/section.png` | Side section at the card centre-line with every clearance dimensioned |
+| `previews/section.png` / `.svg` | Side section at the card centre-line with every clearance dimensioned |
+| `previews/assembly-front.png`, `assembly-rear.png`, `exploded.png`, `cutaway.png` | Coloured OpenSCAD renders (committed so this README can show them; rerun `build.py` after changing the model) |
 
-Needs: OpenSCAD (2021+; tested with 2026.10.31), Python 3, `rsvg-convert` (for the PNG only).
+Needs: OpenSCAD (2021+; tested with 2026.10.31), Python 3, `rsvg-convert` (for `section.png` only),
+ImageMagick `magick` (optional: crops the renders).
 
 ## Scale: 1:3.5 (decided by glennji, 2026-11-30)
 
