@@ -1,0 +1,92 @@
+# BBC Micro Mini: mechanical skeleton (E1 / GLE-233)
+
+The master layout the PCBs and the case parts are derived from. Change a number in
+`params.scad`, run `python3 build.py`, and every output and clearance check regenerates.
+
+| File | What it is |
+|---|---|
+| `params.scad` | All dimensions, each tagged [R4]/[R5]/[R7]/[source]/[estimate]/[choice] |
+| `skeleton.scad` | Datums, part split, internal volumes, bosses, clearance checks |
+| `build.py` | Runs OpenSCAD and writes `out/` (DXFs, section PNG, renders, STLs, `checks.md`). Exits 1 if any check fails |
+| `out/carrier-outline.dxf` | Carrier Edge.Cuts: outline + 4 × M2 holes (case frame) |
+| `out/carrier-reference.dxf` | Socket housing/courtyard, pad-1 marker, zone B, card overhang, monitor exit, case inner wall, bosses |
+| `out/keyboard-outline.dxf` | Keyboard Edge.Cuts: outline + 4 × M2 holes (slope frame) |
+| `out/keyboard-reference.dxf` | Key field, plate opening, ESCAPE-left/row-0 marker |
+| `out/section.png` | Side section at the card centre-line with every clearance dimensioned |
+
+Needs: OpenSCAD (2021+; tested with 2026.10.31), Python 3, `rsvg-convert` (for the PNG only).
+
+## Scale: 1:3.5 (decided by glennji, 2026-11-30)
+
+1:4 doesn't fit. A micro:bit lying flat in the right-angle socket needs **17.09 mm** of body
+height (1.6 floor + 1.5 standoff + 1.6 carrier + 9.79 card stack + 1.0 clearance + 1.6 top). A 66 mm
+Model B at 1:4 is only 16.5 mm tall. 1:3.5 gives 18.86 mm, which leaves **2.77 mm** above the card
+in this model and survives the whole 63.5–68 mm spread between sources (R4 §4). Printed body:
+**117.1 × 98.6 × 18.9 mm**, key pitch **5.44 mm**.
+
+## Datums
+
+* **Case frame:** X from the left outer face, Y from the front outer face (towards the rear), Z from the
+  underside of the body (feet excluded).
+* **Slope frame** (keyboard): u = case X, s = distance up the slope from the front top edge, d = depth
+  below the outer top surface. Slope = atan((18.86 − 10.0) / 44.29) = **11.3°**.
+* **Socket datum:** carrier top copper (Z = 4.70) = Z 0 in R7's STEP. The card is fully seated (11.43 mm
+  into the slot) with its USB edge on the back panel's inner face (Y = 96.57). That fixes the
+  socket mouth at Y = 66.00, and the mouth is the carrier's rear board edge (R7 overhang layout).
+
+## Part split (every part fits a 220 × 220 bed; see `out/checks.md`)
+
+| Part | Bounding box (mm) | Notes |
+|---|---|---|
+| Lower shell | 117.1 × 96.6 × 8.0 | Floor, walls up to the **Z = 8.0** split, carrier standoffs, screw bosses |
+| Upper shell | 117.1 × 96.6 × 11.9 | Top + walls above the split, keyboard opening with a 0.8 mm rebate, M2 insert bosses, monitor cable exit |
+| Back panel | 117.1 × 2.0 × 18.9 | Card aperture 52.6 × 13.4 mm (Z 1.6–15.0). E4/E5 add the guide, latch and port details |
+| Keyboard plate | 96.2 × 39.7 (flat) × 1.6 | Drops into the opening, flush with the top |
+| Monitor shell | — | Separate part (E6). Only the cable exit is fixed here |
+
+The split is at Z = 8.0, below the 10 mm front edge, so the seam is level all round.
+
+## Fasteners (all M2)
+
+* **Case closure:** 4 × M2 heat-set inserts (3.2 mm hole, 3 mm long) in upper-shell bosses at
+  (4.85, 48.0), (112.29, 48.0), (4.85, 93.32), (112.29, 93.32). Screws go up from underneath through the
+  lower-shell bosses (2.4 clearance hole, 4.2 × 1.2 counterbore). The front edge is too thin for
+  a boss (only about 1.4 mm above the split), so E2/E3 add two hook tabs at X ≈ W/4 and 3W/4.
+* **Carrier:** 4 × M2 through the floor and the 1.5 mm standoffs, with nuts on top (each nut is 1.6 mm,
+  within zone B). Holes at (12, 31), (105.14, 31), (12, 63), (105.14, 63). The standoffs also take the
+  **≤ 90 N card insertion force** (R7), so don't drop them for adhesive.
+* **Keyboard PCB:** 4 × M2 into heat-set inserts in 3.0 mm bosses under the sloped top, at the PCB's
+  left and right ends (outside the plate opening).
+
+## Keep-ins for the PCB layouts
+
+* **Carrier** 99.14 × 38.00 mm (X 9.00–108.14, Y 28.00–66.00). No bottom-side parts; THT tails trimmed
+  to ≤ 0.5 mm.
+  * **Zone B** (Y < 42.83, under the keyboard): parts **≤ 3.0 mm** tall.
+  * **Zone A** (behind it): up to about 11.5 mm (top wall − 1 mm), except under the card and socket.
+  * Socket: KiCad `Connector_PCBEdge:4UCON_10156_2x40_P1.27mm_Socket_Horizontal`, **rotated 180°** so the
+    mouth faces the rear. With the DXF imported at its own coordinates, pad 1 is at case (83.34, 45.80) and
+    the mouth is on the board edge at Y = 66.00. (In KiCad, Y is flipped on import, so use the
+    `SOCKET_PAD1` marker in the reference DXF rather than typing numbers.)
+  * ⚠️ Rotating the footprint 180° swaps which end pad 1 is on. Check pin 1 against micro:bit "LEDs UP"
+    in C1 before routing.
+  * Monitor cable exit is in the top wall above (95, 50), 12 × 3 mm. Put the TFT connector under it.
+* **Keyboard PCB** 107.17 × 35.66 mm in the slope frame (u 4.99–112.16, s 7.00–42.66). Switch side faces
+  up. Key field 91.17 × 32.66 starts at s = 8.5. R5's x-origin (ESCAPE's left edge) is the marker in
+  the reference DXF. Underside parts ≤ 1.0 mm, kept 8 mm in from the ends and 2 mm from the front and rear edges.
+  * The rear edge is 56.7 mm from the rear face (R4 limit: ≥ 51.4).
+  * 💡 At 107 mm it is just over the 100 × 100 mm cheap tier at most fabs. To get under 100 mm, put the four
+    holes between keys instead of in the end tabs (decide in K3).
+
+## Assumptions to revisit (all are parameters)
+
+| Assumption | Value | Revisit when |
+|---|---|---|
+| Front edge height (orig) | 35 mm [estimate, R4 30–40] | Side-on photo measurement (19.05 mm key pitch as the scale) |
+| Keyboard well end (orig) | 155 mm [estimate] | Same photo |
+| Switch envelope / key gap | 2.5 / 0.5 mm | R6 picks the switch, K4 the keycap stem |
+| Keyboard underside parts | ≤ 1.0 mm | K1 (one board or two) |
+| USB plug overmould | 11 × 7.5 mm, centre 1.4 mm below the card | Measure your cable; the aperture allows ±19.9 mm sideways |
+| USB route | Direct plug into the card through the rear aperture (no extension cable) | R9 (GLE-225) |
+| Card B envelope | micro:bit V2 numbers | D1 (GLE-221) measures Pico:ed V2/ESP32 |
+| Card seated depth | Full 11.43 mm slot depth | Bench check when the socket arrives (R7 §6) |
