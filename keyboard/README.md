@@ -25,6 +25,21 @@ The layout data is R5 (GLE-216 `keyboard-layout`). The switch comparison is the 
 
 KMR2 and EVP-AA inner pad extents are estimates. Check them against the datasheet before drawing the footprint in K3.
 
+## Feel test: KMR2 jig + caps (`feeltest.scad`)
+
+![KMR2 feel-test jig with caps](out/feeltest.png)
+
+A 13-key patch of the real keyboard at the real pitch and stagger: QWER, ASDF plus a 2 u key, and ZXCV.
+The jig has no electrics. Each KMR2 drops into a pocket (it sinks 1.0 mm), and its cap's 1.2 mm nub sits on the actuator.
+
+| File | Print |
+|---|---|
+| `out/feeltest-jig.stl` | Flat, 0.2 mm layers. If a switch won't drop in, raise `pocket_clear` |
+| `out/feeltest-caps.stl` | 13 caps + 4 spares, **top face down** (the taper then overhangs by only 12°). 0.1–0.12 mm layers, 0.4 mm nozzle is fine; slow outer walls |
+
+Blu-Tack a cap onto each switch if they slide. They will wobble: there's no guide frame yet, on purpose,
+so you can feel how much the plate (K4) has to do.
+
 ## Choices baked in (all constants at the top of `layout.py`)
 
 * Keycap base = pitch − 0.5 mm (4.94 mm for 1 u), so neighbouring caps have 0.25 mm clearance each side.
