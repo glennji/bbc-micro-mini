@@ -20,11 +20,15 @@ D = D_orig / SCALE;       //  98.57
 H = H_orig / SCALE;       //  18.86
 
 // ---------- Wedge profile ----------
-front_h_orig  = 35;       // [estimate] front edge height, R4 range 30-40
-well_end_orig = 155;      // [estimate] keyboard well rear edge from front, R4
+// E2 (GLE-239) photo fit: pinhole-camera solve on the public-domain front photo
+// commons.wikimedia.org File:BBC_Micro.jpeg, scaled by W = 410 and checked against D = 345
+// (the fit predicts a 67.8 mm rear height vs 66 known). Sweep over edge picks:
+// front 38.5 mm (28-45), well 172 mm (167-179), slope 9.3 deg (7.8-13.1). E1 had 35 / 155 / 11.3.
+front_h_orig  = 38;       // [photo fit] front edge height
+well_end_orig = 172;      // [photo fit] keyboard well rear edge (the crease behind the f-key strip) from the front
 front_h  = front_h_orig / SCALE;             // 10.00
 well_end = well_end_orig / SCALE;            // 44.29
-slope    = atan((H - front_h) / well_end);   // derived: ~11.3 deg (R4 estimate 8-12)
+slope    = atan((H - front_h) / well_end);   // derived: ~9.2 deg (photo fit 9.3)
 
 // ---------- Walls and split ----------
 wall      = 1.6;          // side, front, floor and top walls [R4]
@@ -61,7 +65,6 @@ kf_w        = 16.75 * key_u;     // [R5] key field width (CAPS LOCK -0.25u .. do
 kf_rows     = 6;                 // [R5] f-row + 5 rows
 kf_d        = kf_rows * key_u;   // 32.66, measured along the slope
 kf_front_s  = 8.5;               // [choice] front of key field, along slope from the front top edge
-fstrip      = 3.0;               // [choice] function-key strip holder behind f0-f9 (along slope)
 plate_t     = 1.6;               // keyboard plate thickness
 key_gap     = 0.5;               // plate underside to switch top (stem/actuator space; K4 sets this)
 switch_h    = 2.5;               // [R4/R6] tactile switch envelope height
@@ -70,6 +73,9 @@ kpcb_bot    = 1.0;               // allowance for parts on the keyboard PCB unde
 kpcb_margin_end   = 8.0;         // extra PCB at left/right ends for mounting holes
 kpcb_margin_edge  = 1.5;         // PCB beyond key field at front/rear
 kb_plate_lip      = 1.5;         // plate overlaps the upper-shell opening by this much
+// function-key strip holder behind f0-f9 (along slope). On the real case the perspex strip runs right
+// up to the crease (~26 mm original), so it is derived: the plate rebate stops 0.2 mm short of the crease.
+fstrip = well_end / cos(slope) - kb_plate_lip - 0.2 - (kf_front_s + kf_d);
 
 // ---------- Carrier PCB + edge socket (R4, R7) ----------
 standoff    = 1.5;        // [R4] floor top to carrier underside (THT tails trimmed to 0.5)
@@ -113,6 +119,6 @@ pcb_hole_d  = 2.2;        // M2 PCB mounting hole
 mon_exit_w = 12.0;        // [choice] fits an 8-10 way 1.0 mm FFC or a flat ribbon + 1 mm
 mon_exit_d = 3.0;
 mon_exit_cx = 95.0;       // right of the socket, over carrier zone A
-mon_exit_cy = 50.0;
+mon_exit_cy = 55.0;       // E2: moved back from 50 so it clears the longer keyboard well + plate rebate
 
 clear_min = 1.0;          // acceptance: >= 1 mm everywhere that matters

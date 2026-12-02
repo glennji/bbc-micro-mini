@@ -78,7 +78,7 @@ in this model and survives the whole 63.5–68 mm spread between sources (R4 §4
 * **Case frame:** X from the left outer face, Y from the front outer face (towards the rear), Z from the
   underside of the body (feet excluded).
 * **Slope frame** (keyboard): u = case X, s = distance up the slope from the front top edge, d = depth
-  below the outer top surface. Slope = atan((18.86 − 10.0) / 44.29) = **11.3°**.
+  below the outer top surface. Slope = atan((18.86 − 10.86) / 49.14) = **9.2°** (E2 photo fit; E1 had 11.3°).
 * **Socket datum:** carrier top copper (Z = 4.70) = Z 0 in R7's STEP. The card is fully seated (11.43 mm
   into the slot) with its USB edge on the back panel's inner face (Y = 96.57). That fixes the
   socket mouth at Y = 66.00, and the mouth is the carrier's rear board edge (R7 overhang layout).
@@ -90,7 +90,7 @@ in this model and survives the whole 63.5–68 mm spread between sources (R4 §4
 | Lower shell | 117.1 × 98.6 × 19.1 (incl. 2.0 mm feet) | Floor, side walls up to the diagonal seam, **rear wall with the card aperture**, 0.8 × 1.0 mm alignment lip, carrier standoffs, case-screw bosses, 2 front hook tabs, 4 feet, 2 vent grilles, black-panel recesses |
 | Upper shell | 117.1 × 98.6 × 15.8 | Top + walls above the seam, lip groove, keyboard opening with a 0.8 mm rebate, M2 insert bosses, tab pockets, monitor cable exit |
 | Rear inlay | 107.8 × 0.5 × 13.8 | Optional black connector-panel + PSU-plate inlays (print in black, or paint the recesses) |
-| Keyboard plate | 96.2 × 39.7 (flat) × 1.6 | Drops into the opening, flush with the top |
+| Keyboard plate | 96.2 × 43.6 (flat) × 1.6 | Drops into the opening, flush with the top |
 | Monitor shell | — | Separate part (E6). Only the cable exit is fixed here |
 
 **Seam:** `z = 3.0 + 0.1339·y` (`seam_front_z`, `seam_rear_z` in `params.scad`). It is constant across X, so the
@@ -125,11 +125,11 @@ original, with the black panel as a recess.
     `SOCKET_PAD1` marker in the reference DXF rather than typing numbers.)
   * ⚠️ Rotating the footprint 180° swaps which end pad 1 is on. Check pin 1 against micro:bit "LEDs UP"
     in C1 before routing.
-  * Monitor cable exit is in the top wall above (95, 50), 12 × 3 mm. Put the TFT connector under it.
+  * Monitor cable exit is in the top wall above (95, 55), 12 × 3 mm (E2 moved it back 5 mm to clear the longer keyboard well). Put the TFT connector under it.
 * **Keyboard PCB** 107.17 × 35.66 mm in the slope frame (u 4.99–112.16, s 7.00–42.66). Switch side faces
   up. Key field 91.17 × 32.66 starts at s = 8.5. R5's x-origin (ESCAPE's left edge) is the marker in
   the reference DXF. Underside parts ≤ 1.0 mm, kept 8 mm in from the ends and 2 mm from the front and rear edges.
-  * The rear edge is 56.7 mm from the rear face (R4 limit: ≥ 51.4).
+  * The rear edge is 56.5 mm from the rear face (R4 limit: ≥ 51.4).
   * 💡 At 107 mm it is just over the 100 × 100 mm cheap tier at most fabs. To get under 100 mm, put the four
     holes between keys instead of in the end tabs (decide in K3).
 
@@ -137,8 +137,8 @@ original, with the black panel as a recess.
 
 | Assumption | Value | Revisit when |
 |---|---|---|
-| Front edge height (orig) | 35 mm [estimate, R4 30–40] | Side-on photo measurement (19.05 mm key pitch as the scale) |
-| Keyboard well end (orig) | 155 mm [estimate] | Same photo |
+| Front edge height (orig) | **38 mm** [E2 photo fit: 38.5, range 28–45] | A real Beeb and a ruler. See *Wedge photo fit* below |
+| Keyboard well end (orig) | **172 mm** [E2 photo fit: 172, range 167–179] | Same |
 | Switch envelope / key gap | 2.5 / 0.5 mm | R6 picks the switch, K4 the keycap stem |
 | Keyboard underside parts | ≤ 1.0 mm | K1 (one board or two) |
 | USB plug overmould | 11 × 7.5 mm, centre 1.4 mm below the card | Measure your cable; the aperture allows ±19.9 mm sideways |
@@ -146,8 +146,25 @@ original, with the black panel as a recess.
 | Card B envelope | micro:bit V2 numbers | D1 (GLE-221) measures Pico:ed V2/ESP32 |
 | Card seated depth | Full 11.43 mm slot depth | Bench check when the socket arrives (R7 §6) |
 | Seam height front / rear | 3.0 / 16.2 mm [estimate from photos] | The real front strip is thinner (~1 mm printed); 3.0 keeps a 1.4 mm lip over the floor |
-| **Wedge shape** | Front 10 mm, well ends 44 mm back | ⚠️ `compare-real.png` shows the real top is much flatter and the front much taller than this. Needs glennji's call (raising `front_h_orig` only adds keyboard room; every check is driven by the rear) |
+| Function-key strip | Derived: runs up to the crease (8.2 mm printed, ~29 mm orig) | The photo shows the perspex strip ending at the crease, ~26 mm orig |
 | Case colour | Lid and base both beige, as on the original | The E2 brief said "dark-brown lower shell"; set `lower_colour` in `skeleton.scad` if you want that look |
+
+### Wedge photo fit (E2, glennji chose "fit it to photos first")
+
+There's no side-on photo with a scale on Wikimedia Commons, so I solved a pinhole camera instead. The method uses
+[File:BBC_Micro.jpeg](https://commons.wikimedia.org/wiki/File:BBC_Micro.jpeg) (public domain, near front-on, from above).
+
+1. At every image row, the case silhouette is the left and right top edges (X = ±205 mm). So half-width `u` gives depth ∝ `f·205/u`,
+   and row offset `v` gives lateral position `205·v/u`, which doesn't depend on the focal length `f`.
+2. Four edge points, all measured on the centre line: the rear edge, the crease, the front top edge and the front bottom edge. The crease is where
+   the silhouette's width-per-row changes slope.
+3. Choose `f` so the front face is perpendicular to the flat rear top. Then read off the lengths and angles, and
+   rescale so the depth is 345 mm.
+4. **Self-check:** the fit predicts a rear height of 67.8 mm (sources: 63.5–66) and front + well·tan(slope) = 66.7 mm.
+
+Sweep over edge picks: **front 38.5 mm (28–45), well 172 mm (167–179), slope 9.3° (7.8–13.1°)**. Used: 38 / 172 →
+9.2°. The front height is the loosest number, because the front face is only ~50 px tall in the photo. The lower shell's
+print geometry doesn't depend on any of this.
 
 ### E2 open design items (before the real print)
 
