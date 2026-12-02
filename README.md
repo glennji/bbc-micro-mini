@@ -12,5 +12,6 @@ More views (rear, cutaway, dimensioned side section) are in [`mech/README.md`](m
 | Folder | What |
 |---|---|
 | `mech/` | Case CAD (OpenSCAD). Start with `mech/README.md` |
+| `keyboard/` | Actual-size key layout and switch-footprint fit (R6). See `keyboard/README.md` |
 
 Planned: `firmware/` (F1), `pcb/carrier/` and `pcb/keyboard/` (KiCad).
