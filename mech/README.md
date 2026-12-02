@@ -5,14 +5,43 @@ The master layout the PCBs and the case parts are derived from. Change a number 
 
 ## Previews
 
-Rendered from `skeleton.scad` by `build.py` into `previews/`. The parts are blocky on purpose:
-this is the skeleton, and E2–E6 add the detail.
+Rendered from `skeleton.scad` by `build.py` into `previews/`. E2 (GLE-239) added the real Beeb's
+**diagonal side seam**: lid and base split on one tilted plane, 3.0 mm up at the front and 16.2 mm at the
+back (7.6°), so from the side the base is a thin strip at the front that rises to nearly full height at the rear.
+The lid comes down over the front, and only a thin lid strip sits above the rear panel. It's still a rough sketch: no edge
+rounding on the top, no keycaps, plain plate.
+
+**Against the real thing** (photos: Wikimedia Commons
+[BBC_Micro_Left_Modified.jpg](https://commons.wikimedia.org/wiki/File:BBC_Micro_Left_Modified.jpg) and
+[BBC_Micro_rear.jpeg](https://commons.wikimedia.org/wiki/File:BBC_Micro_rear.jpeg), both public domain;
+`compare-*.png` were made once by hand, not by `build.py`):
+
+![Real BBC Model B next to the model from a similar angle](previews/compare-real.png)
+![Real Model B rear next to the model's rear elevation](previews/compare-rear.png)
 
 | Assembled, front | Assembled, rear |
 |---|---|
-| ![Assembled case from the front left: wheat upper shell over a tan lower shell, grey keyboard plate on the 11.3° slope, monitor cable slot behind it](previews/assembly-front.png) | ![Assembled case from the rear right: brown back panel with the card aperture, micro:bit card visible inside, USB plug sticking out](previews/assembly-rear.png) |
-| **Exploded** (bottom to top: lower shell, carrier + socket + card, keyboard, upper shell, plate; back panel pulled to the rear) | **Cutaway** at the card centre-line (dark faces are the cut) |
-| ![Exploded view of the case layers](previews/exploded.png) | ![Cutaway through the case at the card centre-line showing the keyboard stack, carrier, socket and card](previews/cutaway.png) |
+| ![Assembled case from the front left](previews/assembly-front.png) | ![Assembled case from the rear right, card and USB plug in the rear aperture, black connector and PSU recesses](previews/assembly-rear.png) |
+| **Low front-left view** (the seam runs from the base at the front up to the lid at the back) | **Exploded** |
+| ![Low view from the front left showing the diagonal seam](previews/assembly-left.png) | ![Exploded view of the case layers](previews/exploded.png) |
+| **Left side** (orthographic) | **Right side** (orthographic) |
+| ![Left side elevation with the diagonal seam](previews/side-left.png) | ![Right side elevation](previews/side-right.png) |
+| **Front elevation** | **Rear elevation** |
+| ![Front elevation: thin base strip under the lid](previews/elevation-front.png) | ![Rear elevation: card aperture, black recesses, lid strip on top](previews/elevation-rear.png) |
+| **Lid off** (lid flipped over behind the base) | **Cutaway** at the card centre-line |
+| ![Lid lifted off and flipped behind the base, carrier and socket in the base](previews/open.png) | ![Cutaway through the assembly](previews/cutaway.png) |
+
+### Lower shell (the E2 depth and fit test print)
+
+| Front | Rear |
+|---|---|
+| ![Lower shell from the front left: rising side walls, bosses, standoffs, vents, front hook tabs](previews/lower-front.png) | ![Lower shell from the rear: card aperture, black panel recesses](previews/lower-rear.png) |
+| **Plan** | **Underside** (flipped): feet, vents, screw counterbores |
+| ![Lower shell plan view](previews/lower-plan.png) | ![Lower shell underside](previews/lower-underside.png) |
+| **Fit test**: carrier, socket, card, USB plug in place | **Fit test from the rear** |
+| ![Lower shell with the carrier, socket and card fitted](previews/lower-fit.png) | ![Fit test from the rear, USB plug through the aperture](previews/lower-fit-rear.png) |
+| **Fit-test section** at the card centre-line | **Upper shell underside** (flipped): insert bosses, lip groove, tab pockets |
+| ![Section of the fit test](previews/fit-section.png) | ![Upper shell underside](previews/upper-underside.png) |
 
 **Side section** with every clearance dimensioned (also as [SVG](previews/section.svg)):
 
@@ -23,14 +52,15 @@ this is the skeleton, and E2–E6 add the detail.
 | File | What it is |
 |---|---|
 | `params.scad` | All dimensions, each tagged [R4]/[R5]/[R7]/[source]/[estimate]/[choice] |
-| `skeleton.scad` | Datums, part split, internal volumes, bosses, clearance checks |
+| `skeleton.scad` | Datums, part split, shells (E2), internal volumes, bosses, clearance checks |
 | `build.py` | Runs OpenSCAD and writes `out/` (DXFs, STLs, `checks.md`) and `previews/` (renders, section). Exits 1 if any check fails |
 | `out/carrier-outline.dxf` | Carrier Edge.Cuts: outline + 4 × M2 holes (case frame) |
 | `out/carrier-reference.dxf` | Socket housing/courtyard, pad-1 marker, zone B, card overhang, monitor exit, case inner wall, bosses |
 | `out/keyboard-outline.dxf` | Keyboard Edge.Cuts: outline + 4 × M2 holes (slope frame) |
 | `out/keyboard-reference.dxf` | Key field, plate opening, ESCAPE-left/row-0 marker |
 | `previews/section.png` / `.svg` | Side section at the card centre-line with every clearance dimensioned |
-| `previews/assembly-front.png`, `assembly-rear.png`, `exploded.png`, `cutaway.png` | Coloured OpenSCAD renders (committed so this README can show them; rerun `build.py` after changing the model) |
+| `previews/*.png` | Coloured OpenSCAD renders, one per entry in `VIEWS` in `build.py` (committed so this README can show them; rerun `build.py` after changing the model) |
+| `out/lower.stl` | The lower shell, ready to slice for the E2 fit test (committed; the other STLs are rebuilt by `build.py`) |
 
 Needs: OpenSCAD (2021+; tested with 2026.10.31), Python 3, `rsvg-convert` (for `section.png` only),
 ImageMagick `magick` (optional: crops the renders).
@@ -57,20 +87,26 @@ in this model and survives the whole 63.5–68 mm spread between sources (R4 §4
 
 | Part | Bounding box (mm) | Notes |
 |---|---|---|
-| Lower shell | 117.1 × 96.6 × 8.0 | Floor, walls up to the **Z = 8.0** split, carrier standoffs, screw bosses |
-| Upper shell | 117.1 × 96.6 × 11.9 | Top + walls above the split, keyboard opening with a 0.8 mm rebate, M2 insert bosses, monitor cable exit |
-| Back panel | 117.1 × 2.0 × 18.9 | Card aperture 52.6 × 13.4 mm (Z 1.6–15.0). E4/E5 add the guide, latch and port details |
+| Lower shell | 117.1 × 98.6 × 19.1 (incl. 2.0 mm feet) | Floor, side walls up to the diagonal seam, **rear wall with the card aperture**, 0.8 × 1.0 mm alignment lip, carrier standoffs, case-screw bosses, 2 front hook tabs, 4 feet, 2 vent grilles, black-panel recesses |
+| Upper shell | 117.1 × 98.6 × 15.8 | Top + walls above the seam, lip groove, keyboard opening with a 0.8 mm rebate, M2 insert bosses, tab pockets, monitor cable exit |
+| Rear inlay | 107.8 × 0.5 × 13.8 | Optional black connector-panel + PSU-plate inlays (print in black, or paint the recesses) |
 | Keyboard plate | 96.2 × 39.7 (flat) × 1.6 | Drops into the opening, flush with the top |
 | Monitor shell | — | Separate part (E6). Only the cable exit is fixed here |
 
-The split is at Z = 8.0, below the 10 mm front edge, so the seam is level all round.
+**Seam:** `z = 3.0 + 0.1339·y` (`seam_front_z`, `seam_rear_z` in `params.scad`). It is constant across X, so the
+front edge is level at 3.0 mm and the rear at 16.2 mm. The rear value is the highest that keeps **1.21 mm** of base
+above the card aperture. The separate E1 back panel is gone: the rear wall is now part of the two shells, like the
+original, with the black panel as a recess.
 
 ## Fasteners (all M2)
 
 * **Case closure:** 4 × M2 heat-set inserts (3.2 mm hole, 3 mm long) in upper-shell bosses at
   (4.85, 48.0), (112.29, 48.0), (4.85, 93.32), (112.29, 93.32). Screws go up from underneath through the
-  lower-shell bosses (2.4 clearance hole, 4.2 × 1.2 counterbore). The front edge is too thin for
-  a boss (only about 1.4 mm above the split), so E2/E3 add two hook tabs at X ≈ W/4 and 3W/4.
+  lower-shell bosses (2.4 clearance hole, 4.2 × 1.2 counterbore). The bosses join at the seam, except at the
+  rear, where the seam is too close to the top: there the joint drops to z = 13.26 so the insert gets 3 mm + 1 mm.
+  **Screws: M2 × 10 at the middle pair, M2 × 14 at the rear pair** (table in `out/checks.md`).
+  The front edge is too thin for a boss, so two **hook tabs** (8 × 1 mm, rising 4 mm above the seam, with a 0.5 mm
+  catch bump) on the lower shell snap into pockets in the upper front wall.
 * **Carrier:** 4 × M2 through the floor and the 1.5 mm standoffs, with nuts on top (each nut is 1.6 mm,
   within zone B). Holes at (12, 31), (105.14, 31), (12, 63), (105.14, 63). The standoffs also take the
   **≤ 90 N card insertion force** (R7), so don't drop them for adhesive.
@@ -109,3 +145,14 @@ The split is at Z = 8.0, below the 10 mm front edge, so the seam is level all ro
 | USB route | Direct plug into the card through the rear aperture (no extension cable) | R9 (GLE-225) |
 | Card B envelope | micro:bit V2 numbers | D1 (GLE-221) measures Pico:ed V2/ESP32 |
 | Card seated depth | Full 11.43 mm slot depth | Bench check when the socket arrives (R7 §6) |
+| Seam height front / rear | 3.0 / 16.2 mm [estimate from photos] | The real front strip is thinner (~1 mm printed); 3.0 keeps a 1.4 mm lip over the floor |
+| **Wedge shape** | Front 10 mm, well ends 44 mm back | ⚠️ `compare-real.png` shows the real top is much flatter and the front much taller than this. Needs glennji's call (raising `front_h_orig` only adds keyboard room; every check is driven by the rear) |
+| Case colour | Lid and base both beige, as on the original | The E2 brief said "dark-brown lower shell"; set `lower_colour` in `skeleton.scad` if you want that look |
+
+### E2 open design items (before the real print)
+
+* Carrier standoffs are only 1.5 mm, too short for a 3 mm insert, so the carrier keeps E1's M2 bolt + nut. Use inserts only if the standoff grows (needs ≥ 3.5 mm, which costs card-to-lid clearance).
+* Cable channels wait for K1 (one board or two) and R9 (USB route). Nothing is routed on the floor yet.
+* Upper-shell print orientation: the sloped top won't sit flat either way up. E3 decides (print top-down on supports, or split the well).
+* The rear inlay is 0.5 mm. Painting the recess is probably easier than printing it.
+

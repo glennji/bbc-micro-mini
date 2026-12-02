@@ -1,4 +1,4 @@
-# E1 checks (scale 1:3.5, slope 11.31°)
+# Case checks (scale 1:3.5, slope 11.31°, seam 3.0→16.2 mm at 7.6°)
 
 | Check | mm | Result |
 |---|---|---|
@@ -20,10 +20,21 @@
 | carrier edge to case boss | 1.40 | PASS |
 | keyboard opening to case boss (X) | 2.89 | PASS |
 | monitor exit to card (X) | 4.63 | PASS |
+| seam above card aperture (rear bridge) | 1.21 | PASS |
+| front seam lip above floor | 1.40 | PASS |
+| insert depth margin in rear upper boss | 1.00 | PASS |
+| front tab to keyboard envelope (Y) | 5.56 | PASS |
 
 | Printed part | Bounding box X × Y × Z (mm) | Fits 220×220 bed |
 |---|---|---|
-| lower | 117.1 × 96.6 × 8.0 | PASS |
-| upper | 117.1 × 96.6 × 11.9 | PASS |
-| back | 117.1 × 2.0 × 18.9 | PASS |
+| lower | 117.1 × 98.6 × 19.1 | PASS |
+| upper | 117.1 × 98.6 × 15.8 | PASS |
+| inlay | 107.8 × 0.5 × 13.8 | PASS |
 | plate | 95.9 × 38.7 × 9.0 | PASS |
+
+| Case screw boss (x, y) | Joint z (mm) | M2 screw from below (mm) |
+|---|---|---|
+| [4.85, 48] | 9.43 | 10.7 → use M2 × 10 |
+| [112.293, 48] | 9.43 | 10.7 → use M2 × 10 |
+| [4.85, 93.3214] | 13.26 | 14.6 → use M2 × 14 |
+| [112.293, 93.3214] | 13.26 | 14.6 → use M2 × 14 |

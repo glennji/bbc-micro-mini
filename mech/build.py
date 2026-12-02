@@ -8,12 +8,12 @@ Outputs (in out/):
   carrier-reference.dxf   socket housing/courtyard, pad-1 marker, keep-in zones (import to User.Drawings)
   keyboard-outline.dxf    Edge.Cuts for the keyboard PCB, slope frame (X = case X, Y = up the slope), mm
   keyboard-reference.dxf  key field, plate opening, first-key origin
-  lower.stl upper.stl back.stl plate.stl   skeleton parts (for bounding-box checks and a depth test print)
+  lower.stl upper.stl inlay.stl plate.stl  printed parts (lower = the E2 depth and fit test print)
   checks.md               clearance + bounding-box table (exit code 1 if anything fails)
 
 Previews (in previews/, committed so the READMEs can embed them):
   section.svg / .png      side section at the card centre-line with clearances
-  assembly-front.png, assembly-rear.png, exploded.png, cutaway.png   coloured OpenSCAD renders
+  *.png                   coloured OpenSCAD renders, one per entry in VIEWS
 """
 import json, math, os, re, shutil, struct, subprocess, sys
 
@@ -37,7 +37,7 @@ def report():
     openscad("report", path)
     v, checks, boxes = {}, [], []
     for line in open(path):
-        m = re.match(r'ECHO: "@([VCB]) (.*)=(.*)"', line.strip())
+        m = re.match(r'ECHO: "@([VCBS]) (.*)=(.*)"', line.strip())
         if not m:
             continue
         kind, name, val = m.groups()
@@ -46,6 +46,8 @@ def report():
             v[name] = val
         elif kind == "C":
             checks.append((name, val))
+        elif kind == "S":
+            v.setdefault("screws", []).append((name, val))
         else:
             boxes.append((name, val))
     return v, checks, boxes
@@ -178,13 +180,14 @@ def section_svg(v, checks):
     add(f'<path d="{path(sbox(v["open_s0"] - lip, v["open_s1"] + lip, -0.3, v["plate_t"] / 2))}" fill="white"/>')
     add(f'<path d="{path(sbox(v["open_s0"] + .15, v["open_s1"] - .15, 0, v["plate_t"]))}" fill="#666" stroke="#333"/>')
     add(f'<path d="{path(sbox(v["open_s0"] - lip + .15, v["open_s1"] + lip - .15, 0, v["plate_t"] / 2))}" fill="#666" stroke="#333"/>')
-    # back panel (section passes through the card aperture)
-    add(f'<path d="{path(box(D - bt, D, 0, v["ap_z0"]))}" fill="#8b5a2b" stroke="#333"/>')
-    add(f'<path d="{path(box(D - bt, D, v["ap_z1"], H))}" fill="#8b5a2b" stroke="#333"/>')
-    # split line
-    x0, y0 = P(-3, v["split_z"]); x1, _ = P(D + 3, v["split_z"])
-    add(f'<line x1="{x0}" y1="{y0}" x2="{x1}" y2="{y0}" stroke="#c00" stroke-dasharray="8,5" stroke-width="1.2"/>')
-    add(f'<text x="{x1 + 4}" y="{y0 + 4}" font-size="13" fill="#c00">split z={v["split_z"]:.1f}</text>')
+    # rear wall (part of the shells since E2; the section passes through the card aperture)
+    add(f'<path d="{path(box(D - bt, D, 0, v["ap_z0"]))}" fill="#efe6cc" stroke="#555"/>')
+    add(f'<path d="{path(box(D - bt, D, v["ap_z1"], H))}" fill="#efe6cc" stroke="#555"/>')
+    # diagonal seam: one tilted plane, low at the front, high at the back
+    sf, sr = v["seam_front_z"], v["seam_rear_z"]
+    x0, y0 = P(-3, sf - 3 * (sr - sf) / D); x1, y1 = P(D + 3, sr + 3 * (sr - sf) / D)
+    add(f'<line x1="{x0:.1f}" y1="{y0:.1f}" x2="{x1:.1f}" y2="{y1:.1f}" stroke="#c00" stroke-dasharray="8,5" stroke-width="1.2"/>')
+    add(f'<text x="{x1 + 4:.1f}" y="{y1 + 4:.1f}" font-size="13" fill="#c00">seam z={sf:.1f}→{sr:.1f} ({v["seam_angle"]:.1f}°)</text>')
     # keyboard stack
     add(f'<path d="{path(sbox(v["kf_s0"], v["kf_s1"], v["plate_t"] + v["key_gap"], v["d_ptop"]))}" fill="#9db7e8" stroke="#36c"/>')
     add(f'<path d="{path(sbox(v["kpcb_s0"], v["kpcb_s1"], v["d_ptop"], v["d_ptop"] + v["kpcb_t"]))}" fill="#2a52be"/>')
@@ -227,14 +230,14 @@ def section_svg(v, checks):
         x, yy = P(y, z)
         add(f'<text x="{x:.1f}" y="{yy:.1f}" font-size="{size}" fill="{color}">{text}</text>')
 
-    lab(2, H + 3.2, f"BBC Micro Mini - E1 skeleton - side section at X = {v['card_cx']:.2f} (card centre-line) - scale 1:{v['scale']}  -  printed mm", size=15)
+    lab(2, H + 3.2, f"BBC Micro Mini - case - side section at X = {v['card_cx']:.2f} (card centre-line) - scale 1:{v['scale']}  -  printed mm", size=15)
     lab(4, 16.0, f"keyboard plate + stack, slope {v['slope']:.1f}°", "#2a52be")
     lab(30, 2.2, "carrier PCB", "#2e8b57")
     lab(30, -1.6, "dashed green = zone B: carrier parts ≤ 3.0 mm under the keyboard", "#2e8b57", 11)
     lab(44.5, 15.0, "socket", "#000")
     lab(67, 11.2, "card + parts envelope (micro:bit V2)", "#0a6")
     lab(D + 1, 12.2, "USB plug", "#555")
-    lab(D - 4, -1.6, "back panel + card aperture", "#8b5a2b", 11)
+    lab(D - 4, -1.6, "rear wall + card aperture", "#555", 11)
     lab(0, -1.6, "front", "#555", 11)
     lab(45, -3.4, "orange = clearance (mm), target ≥ 1.0", "#d40", 11)
 
@@ -282,12 +285,26 @@ def stl_bbox(path):
 
 
 # ---------------------------------------------------------------- rendered previews
-# (file, mode, camera eye x,y,z + centre x,y,z)
+# (file, mode, camera eye x,y,z + centre x,y,z, orthographic?)
 VIEWS = [
-    ("assembly-front.png", "assembly", "-90,-140,150,58,49,6"),
-    ("assembly-rear.png",  "assembly", "230,250,140,58,49,6"),
-    ("exploded.png",       "exploded", "-170,-140,170,58,49,36"),
-    ("cutaway.png",        "section",  "260,-60,90,30,49,8"),
+    ("assembly-front.png", "assembly",    "-90,-140,150,58,49,6", False),
+    ("assembly-rear.png",  "assembly",    "230,250,140,58,49,6", False),
+    ("assembly-left.png",  "assembly",    "-160,-40,40,58,49,8", False),   # low, from the front-left: the diagonal seam
+    ("side-left.png",      "assembly",    "-300,49,9,58,49,9", True),
+    ("side-right.png",     "assembly",    "420,49,9,58,49,9", True),
+    ("elevation-front.png", "assembly",   "58,-300,9,58,49,9", True),
+    ("elevation-rear.png", "assembly",    "58,400,9,58,49,9", True),
+    ("exploded.png",       "exploded",    "-170,-140,170,58,49,36", False),
+    ("open.png",           "open",        "-120,-200,220,58,100,6", False),
+    ("cutaway.png",        "section",     "260,-60,90,30,49,8", False),
+    ("lower-front.png",    "lower_view",  "-60,-120,170,58,49,6", False),
+    ("lower-rear.png",     "lower_view",  "200,260,150,58,49,6", False),
+    ("lower-plan.png",     "lower_view",  "58,48.9,300,58,49,0", True),
+    ("lower-underside.png", "lower_flip", "-30,-110,150,-58,49,0", False),
+    ("lower-fit.png",      "lower_fit",   "-60,-120,170,58,49,6", False),
+    ("lower-fit-rear.png", "lower_fit",   "200,260,150,58,49,6", False),
+    ("fit-section.png",    "fit_section", "260,-60,90,30,49,8", False),
+    ("upper-underside.png", "upper_flip", "-30,-110,150,-58,49,-8", False),
 ]
 
 
@@ -296,9 +313,9 @@ def render_previews():
     # gets the part colours wrong (the upper shell comes out brown).
     cam = ["--imgsize=2000,1250", "--viewall", "--autocenter", "--colorscheme=Tomorrow", "--render=true"]
     magick = shutil.which("magick")
-    for name, mode, eye in VIEWS:
+    for name, mode, eye, ortho in VIEWS:
         png = os.path.join(PREVIEWS, name)
-        openscad(mode, png, f"--camera={eye}", *cam)
+        openscad(mode, png, f"--camera={eye}", *cam, *(["--projection=o"] if ortho else []))
         if magick:   # crop the empty background --viewall leaves around the model
             # no date chunks, so an unchanged model rebuilds byte-identical PNGs (no git churn)
             subprocess.run([magick, png, "-trim", "+repage", "-bordercolor", "#f8f8f8", "-border", "30",
@@ -316,7 +333,7 @@ def main():
     render_previews()
 
     rows = []
-    for part in ("lower", "upper", "back", "plate"):
+    for part in ("lower", "upper", "inlay", "plate"):
         stl = os.path.join(OUT, f"{part}.stl")
         openscad(part, stl)
         bb = stl_bbox(stl)
@@ -326,12 +343,15 @@ def main():
 
     fails = [n for n, val in checks if val < v["clear_min"] - 1e-9] + [p for p, _, ok in rows if not ok]
     with open(os.path.join(OUT, "checks.md"), "w") as f:
-        f.write(f"# E1 checks (scale 1:{v['scale']}, slope {v['slope']:.2f}°)\n\n| Check | mm | Result |\n|---|---|---|\n")
+        f.write(f"# Case checks (scale 1:{v['scale']}, slope {v['slope']:.2f}°, seam {v['seam_front_z']:.1f}→{v['seam_rear_z']:.1f} mm at {v['seam_angle']:.1f}°)\n\n| Check | mm | Result |\n|---|---|---|\n")
         for n, val in checks:
             f.write(f"| {n} | {val:.2f} | {'PASS' if val >= v['clear_min'] - 1e-9 else 'FAIL'} |\n")
         f.write(f"\n| Printed part | Bounding box X × Y × Z (mm) | Fits {BED:.0f}×{BED:.0f} bed |\n|---|---|---|\n")
         for p, bb, ok in rows:
             f.write(f"| {p} | {bb[0]:.1f} × {bb[1]:.1f} × {bb[2]:.1f} | {'PASS' if ok else 'FAIL'} |\n")
+        f.write("\n| Case screw boss (x, y) | Joint z (mm) | M2 screw from below (mm) |\n|---|---|---|\n")
+        for name, (jz, ln) in v.get("screws", []):
+            f.write(f"| {name.replace('boss ', '')} | {jz:.2f} | {ln:.1f} → use M2 × {int(ln)} |\n")
     print(open(os.path.join(OUT, "checks.md")).read())
     if fails:
         sys.exit("FAILED: " + ", ".join(fails))
