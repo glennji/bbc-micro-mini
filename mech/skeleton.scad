@@ -1,18 +1,24 @@
-// BBC Micro Mini - case skeleton (E1 / GLE-233)
+// BBC Micro Mini - case skeleton (E1 / GLE-233) + shells (E2 / GLE-239)
 // Master layout: wedge, walls, part split, keyboard plane, carrier keep-in,
 // socket + card volume, rear card aperture, USB plug, monitor cable exit, bosses.
-// It is a skeleton: parts are blocky on purpose. E2-E6 add the detail.
+// E2 adds the Beeb's diagonal side seam (one tilted split plane), rounded corners,
+// alignment lip, front hook tabs, feet, floor vents and the rear panel recesses.
 //
 // Usage (or just run build.py):
 //   openscad skeleton.scad                       -> coloured assembly preview
 //   openscad -D 'mode="section"' skeleton.scad   -> assembly cut at the card centre
 //   openscad -D 'mode="exploded"' skeleton.scad  -> layers pulled apart
-//   openscad -D 'mode="lower"' -o lower.stl skeleton.scad   (also upper/back/plate)
+//   openscad -D 'mode="lower"' -o lower.stl skeleton.scad   (also upper/inlay/plate)
+//   openscad -D 'mode="lower_fit"' skeleton.scad  -> lower shell with carrier, socket, card, USB plug
+//   openscad -D 'mode="open"' skeleton.scad       -> lid lifted off and flipped over behind the base
 //   openscad -D 'mode="report"' -o r.echo skeleton.scad     (numbers for build.py)
 
 include <params.scad>
 
 mode = "assembly";
+// The real Model B lid AND base are both beige. Set lower_colour="#4a3426" for the dark-brown look.
+upper_colour = "#e6dcc3";
+lower_colour = "#d6c9a8";
 $fn = 40;
 
 // ================= Derived datums (all in the case frame) =================
@@ -20,6 +26,9 @@ function z_top(y) = y <= well_end ? front_h + y * tan(slope) : H;
 floor_top = wall;
 top_inner = H - wall;
 s_end     = well_end / cos(slope);       // slope length from front top edge to well end
+seam_k    = (seam_rear_z - seam_front_z) / D;
+function seam_z(y) = seam_front_z + seam_k * y;   // the diagonal split plane (constant across X)
+seam_angle = atan(seam_k);
 
 // Carrier + socket. The card is fully seated with its USB edge at the back
 // panel's inner face, so the card fixes the socket, and the socket fixes the carrier.
@@ -79,6 +88,12 @@ function ydist(p, ymin, zmax) = norm([max(0, ymin - p[0]), max(0, p[1] - zmax)])
 case_bosses = [[boss_inset, case_boss_y_mid], [W - boss_inset, case_boss_y_mid],
                [boss_inset, D - back_t - boss_od/2 - 0.5], [W - boss_inset, D - back_t - boss_od/2 - 0.5]];
 
+// Screw-boss joint: at the seam, but low enough that the upper boss takes the
+// whole insert plus 1 mm (the rear bosses would otherwise be only ~2.4 mm tall).
+function boss_jz(y) = min(seam_z(y), top_inner - insert_len - 1.0);
+// M2 screw from underneath: head sits in the 1.2 mm counterbore, ~2.5 mm of thread in the insert
+function screw_len(y) = boss_jz(y) - 1.2 + 2.5;
+
 // The carrier can't go further forward than this without its zone-B parts
 // coming within clear_min of the keyboard envelope.
 carrier_front_min = (z_ct + carrier_topB_max + clear_min - front_h + d_stack / cos(slope)) / tan(slope);
@@ -103,6 +118,10 @@ checks = [
   ["carrier edge to case boss",         carrier_x0 - (boss_inset + boss_od/2)],
   ["keyboard opening to case boss (X)", open_x0 - kb_plate_lip - (boss_inset + boss_od/2)],
   ["monitor exit to card (X)",          (mon_exit_cx - mon_exit_w/2) - (card_x0 + card_w)],
+  ["seam above card aperture (rear bridge)", seam_z(D) - ap_z1],
+  ["front seam lip above floor",        seam_front_z - floor_top],
+  ["insert depth margin in rear upper boss", top_inner - boss_jz(case_bosses[2][1]) - insert_len],
+  ["front tab to keyboard envelope (Y)", kpcb_front[0] - (wall + tab_t)],
 ];
 
 // ================= Geometry helpers =================
@@ -116,48 +135,105 @@ module in_slope() { translate([0, 0, front_h]) rotate([slope, 0, 0]) children();
 module sbox(x0, x1, s0, s1, d0, d1) { in_slope() translate([x0, s0, -d1]) cube([x1 - x0, s1 - s0, d1 - d0]); }
 module zcyl(x, y, z0, z1, d) { translate([x, y, z0]) cylinder(d = d, h = z1 - z0); }
 
-// ================= Parts =================
-module shell_raw() {
-  difference() {
-    wedge();
-    wedge(wall, wall, W - wall);
-    translate([-1, D - back_t, -1]) cube([W + 2, back_t + 2, H + 2]);   // back panel is its own part
+// ================= Shell geometry (E2) =================
+// Outer body inset by i (side/front/top/floor) and ri (rear), with rounded vertical corners.
+function rr(i) = max(corner_r - i, 0.01);
+module body(i = 0, ri = undef) {
+  r_in = is_undef(ri) ? i : ri;
+  intersection() {
+    translate([i, 0, 0]) rotate([90, 0, 90]) linear_extrude(W - 2 * i)
+      offset(delta = -i) polygon([[0, 0], [D, 0], [D, H], [well_end, H], [0, front_h]]);
+    translate([0, 0, -1]) linear_extrude(H + 2) offset(r = rr(i)) offset(delta = -rr(i) - i) square([W, D]);
+    translate([-1, -1, -1]) cube([W + 2, D - r_in + 1, H + 2]);
   }
 }
+// Everything below / above the tilted seam plane (shifted up by dz). The shear maps z -> z + seam_k * y.
+module seam_shear() multmatrix([[1, 0, 0, 0], [0, 1, 0, 0], [0, seam_k, 1, 0], [0, 0, 0, 1]]) children();
+module below_seam(dz = 0) seam_shear() translate([-20, -20, -60]) cube([W + 40, D + 40, 60 + seam_front_z + dz]);
+module above_seam(dz = 0) seam_shear() translate([-20, -20, seam_front_z + dz]) cube([W + 40, D + 40, 60]);
+module seam_slab(z0, z1) intersection() { above_seam(z0); below_seam(z1); }
 
+module shell_raw() difference() { body(); body(wall, back_t); }
+
+// Alignment lip (lower shell) and its groove (upper shell): inner half of the wall, just above the seam.
+module lip() intersection() {
+  difference() { body(wall - lip_t); body(wall, back_t); }
+  seam_slab(0, lip_h);
+}
+module lip_groove() intersection() {
+  difference() { body(wall - lip_t - lip_clear); body(wall + 0.3, back_t + 0.3); }
+  seam_slab(-0.01, lip_h + lip_clear);
+}
+// Shadow line at the seam on the outside, like the moulded case.
+module seam_line() intersection() {
+  difference() { translate([-1, -1, -1]) cube([W + 2, D + 2, H + 2]); body(seam_groove); }
+  seam_slab(-seam_groove_h / 2, seam_groove_h / 2);
+}
+
+tab_xs = [W / 4, 3 * W / 4];
+module front_tabs() for (x = tab_xs) {
+  translate([x - tab_w / 2, wall, floor_top - 0.01]) cube([tab_w, tab_t, seam_z(wall) + tab_up - floor_top]);
+  // catch bump on the front face, near the top
+  translate([x - tab_w / 2 + 1, wall - tab_bump, seam_z(wall) + tab_up - 1.4]) cube([tab_w - 2, tab_bump + 0.01, 0.8]);
+}
+module tab_pockets() for (x = tab_xs)
+  translate([x - tab_w / 2 + 0.7, wall - tab_bump - 0.15, seam_z(wall) + tab_up - 1.6]) cube([tab_w - 1.4, tab_bump + 1, 1.2]);
+
+module feet() for (x = [8, W - 8 - foot_w], y = [4, D - 4 - foot_d])
+  translate([x, y, -foot_h]) linear_extrude(foot_h + 0.01) offset(r = 1) offset(delta = -1) square([foot_w, foot_d]);
+
+// Floor vents either side of the card bay (the original has rows of slots underneath).
+module vents() for (x0 = [14, W - 14 - 6 * 2.4], i = [0 : 5])
+  translate([x0 + i * 2.4, 70, -1]) cube([1.2, 16, wall + 2]);
+
+module rear_recesses(extra = 0) {
+  translate([rp_x0, D - rp_depth, rp_z0]) cube([rp_x1 - rp_x0, rp_depth + 1, ap_z1 - rp_z0 + extra]);
+  translate([psu_x0, D - rp_depth, rp_z0]) cube([psu_x1 - psu_x0, rp_depth + 1, ap_z1 - rp_z0 + extra]);
+}
+
+// ================= Parts =================
 module lower_shell() {
   difference() {
     union() {
-      intersection() { shell_raw(); translate([-1, -1, -1]) cube([W + 2, D + 2, split_z + 1]); }
-      for (b = case_bosses) zcyl(b[0], b[1], 0, split_z, boss_od);
+      intersection() { shell_raw(); below_seam(); }
+      lip();
+      front_tabs();
+      for (b = case_bosses) zcyl(b[0], b[1], 0, boss_jz(b[1]), boss_od);
       for (h = carrier_holes) zcyl(h[0], h[1], 0, z_cb, 4.5);           // carrier standoffs
+      feet();
     }
-    for (b = case_bosses) { zcyl(b[0], b[1], -1, split_z + 1, screw_clear); zcyl(b[0], b[1], -1, 1.2, 4.2); }
+    for (b = case_bosses) { zcyl(b[0], b[1], -foot_h - 1, H, screw_clear); zcyl(b[0], b[1], -1, 1.2, 4.2); }
     for (h = carrier_holes) { zcyl(h[0], h[1], -1, z_cb + 1, screw_clear); zcyl(h[0], h[1], -1, 1.2, 4.2); }
+    seam_line();
+    rear_recesses();
+    translate([ap_x0, D - back_t - 1, ap_z0]) cube([ap_x1 - ap_x0, back_t + 2, ap_z1 - ap_z0]);   // card aperture
+    vents();
   }
 }
 
 module upper_shell() {
   difference() {
     union() {
-      intersection() { shell_raw(); translate([-1, -1, split_z]) cube([W + 2, D + 2, H]); }
-      for (b = case_bosses) zcyl(b[0], b[1], split_z, top_inner + 0.01, boss_od);
+      intersection() { shell_raw(); above_seam(); }
+      for (b = case_bosses) zcyl(b[0], b[1], boss_jz(b[1]), top_inner + 0.01, boss_od);
       // keyboard PCB bosses hang from the sloped top
       for (h = kpcb_holes) sbox(h[0] - boss_od/2, h[0] + boss_od/2, h[1] - boss_od/2, h[1] + boss_od/2, wall - 0.01, d_ptop);
     }
-    for (b = case_bosses) zcyl(b[0], b[1], split_z - 1, split_z + insert_len + 0.5, insert_od);
+    for (b = case_bosses) zcyl(b[0], b[1], boss_jz(b[1]) - 1, boss_jz(b[1]) + insert_len + 0.5, insert_od);
     for (h = kpcb_holes) sbox(h[0] - insert_od/2, h[0] + insert_od/2, h[1] - insert_od/2, h[1] + insert_od/2, d_ptop - insert_len - 0.5, d_ptop + 1);
     sbox(open_x0, open_x1, open_s0, open_s1, -1, wall + 1);                                  // keyboard opening
     sbox(open_x0 - kb_plate_lip, open_x1 + kb_plate_lip, open_s0 - kb_plate_lip, open_s1 + kb_plate_lip, -1, plate_t / 2); // plate rebate
     translate([mon_exit_cx - mon_exit_w/2, mon_exit_cy - mon_exit_d/2, top_inner - 1]) cube([mon_exit_w, mon_exit_d, wall + 2]);
+    lip_groove();
+    seam_line();
+    tab_pockets();
   }
 }
 
-module back_panel() {
-  difference() {
-    intersection() { wedge(); translate([-1, D - back_t, -1]) cube([W + 2, back_t + 1, H + 2]); }
-    translate([ap_x0, D - back_t - 1, ap_z0]) cube([ap_x1 - ap_x0, back_t + 2, ap_z1 - ap_z0]);
-  }
+// Black connector-panel and PSU-plate inlays for the rear recesses (print in black, or paint the recess).
+module rear_inlay() difference() {
+  intersection() { rear_recesses(); translate([0, D - rp_depth + 0.05, 0]) cube([W, rp_depth, H]); }
+  translate([ap_x0, D - back_t - 1, ap_z0]) cube([ap_x1 - ap_x0, back_t + 2, ap_z1 - ap_z0 + 1]);
 }
 
 module kb_plate() {
@@ -188,10 +264,10 @@ module kb_stack() {
 
 // e > 0 pulls the layers apart (exploded view); e = 0 is the assembled case.
 module assembly(e = 0) {
-  color("tan")          lower_shell();
-  translate([0, 0, 3 * e]) color("wheat")        upper_shell();
-  translate([0, e, e])     color("saddlebrown")  back_panel();
-  translate([0, 0, 4 * e]) color("dimgray")      kb_plate();
+  color(lower_colour)   lower_shell();
+  translate([0, 0, 3 * e]) color(upper_colour)   upper_shell();
+  translate([0, e, 0])     color("#222")         rear_inlay();
+  translate([0, 0, 4 * e]) color("#2b2b2b")      kb_plate();
   translate([0, 0, e]) {
     color("green")        carrier_pcb();
     color("black")        socket();
@@ -206,7 +282,7 @@ module assembly(e = 0) {
 module report() {
   vals = [
     ["scale", SCALE], ["W", W], ["D", D], ["H", H], ["front_h", front_h], ["well_end", well_end], ["slope", slope],
-    ["wall", wall], ["back_t", back_t], ["split_z", split_z], ["floor_top", floor_top], ["top_inner", top_inner],
+    ["wall", wall], ["back_t", back_t], ["seam_front_z", seam_front_z], ["seam_rear_z", seam_rear_z], ["seam_angle", seam_angle], ["floor_top", floor_top], ["top_inner", top_inner],
     ["z_cb", z_cb], ["z_ct", z_ct], ["card_r_y", card_r_y], ["card_f_y", card_f_y], ["mouth_y", mouth_y],
     ["sock_b_y", sock_b_y], ["sock_h", sock_h], ["sock_tail_h", sock_tail_h], ["sock_cy_y", sock_cy_y], ["pad1_y", pad1_y],
     ["sock_x0", sock_x0], ["sock_len", sock_len], ["pin_cx", card_cx], ["pin_half", sock_pin_cx],
@@ -223,13 +299,12 @@ module report() {
     ["d_ptop", d_ptop], ["d_stack", d_stack], ["s_end", s_end], ["kpcb_rear_y", kpcb_rear_y],
     ["case_bosses", case_bosses], ["boss_od", boss_od], ["insert_od", insert_od],
     ["mon_exit", [mon_exit_cx, mon_exit_cy, mon_exit_w, mon_exit_d]], ["clear_min", clear_min],
+    ["seam_z_D", seam_z(D)], ["corner_r", corner_r], ["foot_h", foot_h], ["lip_h", lip_h], ["lip_t", lip_t],
   ];
   for (v = vals) echo(str("@V ", v[0], "=", v[1]));
   for (c = checks) echo(str("@C ", c[0], "=", c[1]));
   // bounding boxes of the printed parts (X, Y, Z extents)
-  echo(str("@B lower shell=", [W, D - back_t, split_z]));
-  echo(str("@B upper shell=", [W, D - back_t, H - split_z]));
-  echo(str("@B back panel=", [W, back_t, H]));
+  for (b = case_bosses) echo(str("@S boss ", b, "=", [boss_jz(b[1]), screw_len(b[1])]));
   echo(str("@B keyboard plate=", [open_x1 - open_x0 + 2 * kb_plate_lip, (open_s1 - open_s0 + 2 * kb_plate_lip), plate_t]));
 }
 
@@ -243,5 +318,20 @@ else if (mode == "exploded") assembly(e = 18);
 else if (mode == "section") intersection() { assembly(); color("lightcoral") translate([-1, -1, -1]) cube([card_cx + 1, D + 30, H + 10]); }
 else if (mode == "lower") lower_shell();
 else if (mode == "upper") upper_shell();
-else if (mode == "back") back_panel();
+else if (mode == "inlay") rear_inlay();
+// fit test: the lower shell with the carrier, socket, card and USB plug in place
+else if (mode == "lower_fit") { color(lower_colour) lower_shell(); color("#222") rear_inlay();
+  color("green") carrier_pcb(); color("black") socket(); color("darkgreen") card(); color("silver") usb_plug(); }
+else if (mode == "lower_view") { color(lower_colour) lower_shell(); color("#222") rear_inlay(); }
+else if (mode == "upper_view") color(upper_colour) upper_shell();
+// flipped over (rotated about the Y axis), so the default top lighting shows the inside faces
+else if (mode == "lower_flip") rotate([0, 180, 0]) { color(lower_colour) lower_shell(); color("#222") rear_inlay(); }
+else if (mode == "upper_flip") rotate([0, 180, 0]) color(upper_colour) upper_shell();
+// lid lifted and tilted back so you can see into both halves
+else if (mode == "open") { color(lower_colour) lower_shell(); color("#222") rear_inlay();
+  color("green") carrier_pcb(); color("black") socket(); color("darkgreen") card();
+  translate([0, D + 10, 0]) rotate([180, 0, 0]) translate([0, -D, -H]) { color(upper_colour) upper_shell(); color("#2b2b2b") kb_plate(); } }
+else if (mode == "fit_section") intersection() { union() { color(lower_colour) lower_shell(); color("#222") rear_inlay();
+  color("green") carrier_pcb(); color("black") socket(); color("darkgreen") card(); color("silver") usb_plug(); }
+  color("lightcoral") translate([-1, -30, -5]) cube([card_cx + 1, D + 60, H + 10]); }
 else if (mode == "plate") kb_plate();
