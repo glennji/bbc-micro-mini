@@ -1,0 +1,4 @@
+out/*.stl
+out/*.png
+out/report.echo
+__pycache__/
